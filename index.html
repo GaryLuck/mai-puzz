@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>15-Tile Puzzle</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #10131a;
+      color: #f7f8fc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at top, rgba(109, 124, 255, 0.18), transparent 28rem),
+        #10131a;
+    }
+
+    main {
+      width: min(92vw, 520px);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(2rem, 8vw, 3.25rem);
+      letter-spacing: -0.04em;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      color: #bac1d3;
+      font-size: 0.95rem;
+    }
+
+    .stats strong {
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .board {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: clamp(6px, 1.8vw, 10px);
+      padding: clamp(8px, 2vw, 12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      background: #1b2030;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+    }
+
+    .tile {
+      appearance: none;
+      border: 0;
+      border-radius: clamp(8px, 2vw, 14px);
+      background: linear-gradient(145deg, #7d8cff, #5969df);
+      color: #fff;
+      font: 700 clamp(1.25rem, 7vw, 2.35rem) / 1 Inter, ui-sans-serif, system-ui, sans-serif;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        0 5px 12px rgba(27, 33, 91, 0.35);
+      cursor: pointer;
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+
+    .tile:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .tile:active {
+      transform: scale(0.96);
+    }
+
+    .tile:focus-visible,
+    #shuffle:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 3px;
+    }
+
+    .empty {
+      border-radius: clamp(8px, 2vw, 14px);
+      background: rgba(0, 0, 0, 0.16);
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    #shuffle {
+      margin-top: 18px;
+      padding: 11px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      background: #252b3d;
+      color: #fff;
+      font: 700 0.95rem/1 Inter, ui-sans-serif, system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    #shuffle:hover {
+      background: #303750;
+    }
+
+    #message {
+      min-height: 24px;
+      margin: 12px 0 0;
+      color: #9ee6bd;
+      font-weight: 700;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tile {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>15-Tile Puzzle</h1>
+    <div class="stats" aria-live="polite">
+      <span>Moves: <strong id="moves">0</strong></span>
+      <span>Time: <strong id="time">0:00</strong></span>
+    </div>
+    <div id="board" class="board" role="group" aria-label="15-tile puzzle board"></div>
+    <p id="message" role="status"></p>
+    <button id="shuffle" type="button">Shuffle</button>
+  </main>
+
+  <script>
+    const boardElement = document.getElementById("board");
+    const movesElement = document.getElementById("moves");
+    const timeElement = document.getElementById("time");
+    const messageElement = document.getElementById("message");
+    const shuffleButton = document.getElementById("shuffle");
+
+    const solved = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0];
+    let tiles = [...solved];
+    let moves = 0;
+    let seconds = 0;
+    let timer = null;
+    let started = false;
+
+    function render() {
+      boardElement.replaceChildren();
+
+      tiles.forEach((value, index) => {
+        if (value === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.setAttribute("aria-hidden", "true");
+          boardElement.appendChild(empty);
+          return;
+        }
+
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "tile";
+        tile.textContent = value;
+        tile.setAttribute("aria-label", `Tile ${value}`);
+        tile.addEventListener("click", () => moveTile(index));
+        boardElement.appendChild(tile);
+      });
+    }
+
+    function moveTile(index) {
+      const emptyIndex = tiles.indexOf(0);
+      const row = Math.floor(index / 4);
+      const col = index % 4;
+      const emptyRow = Math.floor(emptyIndex / 4);
+      const emptyCol = emptyIndex % 4;
+
+      if (Math.abs(row - emptyRow) + Math.abs(col - emptyCol) !== 1) return;
+
+      if (!started) startTimer();
+      [tiles[index], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[index]];
+      moves += 1;
+      movesElement.textContent = moves;
+      render();
+
+      if (isSolved()) finishGame();
+    }
+
+    function isSolved() {
+      return tiles.every((value, index) => value === solved[index]);
+    }
+
+    function startTimer() {
+      started = true;
+      timer = window.setInterval(() => {
+        seconds += 1;
+        timeElement.textContent = formatTime(seconds);
+      }, 1000);
+    }
+
+    function formatTime(totalSeconds) {
+      const minutes = Math.floor(totalSeconds / 60);
+      const remainder = totalSeconds % 60;
+      return `${minutes}:${String(remainder).padStart(2, "0")}`;
+    }
+
+    function finishGame() {
+      window.clearInterval(timer);
+      timer = null;
+      started = false;
+      messageElement.textContent = `Solved in ${moves} moves and ${formatTime(seconds)}!`;
+    }
+
+    function shuffle() {
+      window.clearInterval(timer);
+      timer = null;
+      started = false;
+      moves = 0;
+      seconds = 0;
+      movesElement.textContent = "0";
+      timeElement.textContent = "0:00";
+      messageElement.textContent = "";
+
+      do {
+        tiles = [...solved];
+        for (let i = tiles.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+      } while (!isSolvable(tiles) || isSolved());
+
+      render();
+    }
+
+    function isSolvable(array) {
+      const numbers = array.filter(Boolean);
+      let inversions = 0;
+      for (let i = 0; i < numbers.length; i++) {
+        for (let j = i + 1; j < numbers.length; j++) {
+          if (numbers[i] > numbers[j]) inversions += 1;
+        }
+      }
+
+      const emptyRowFromBottom = 4 - Math.floor(array.indexOf(0) / 4);
+      return (inversions + emptyRowFromBottom) % 2 === 1;
+    }
+
+    function handleArrow(event) {
+      const emptyIndex = tiles.indexOf(0);
+      const row = Math.floor(emptyIndex / 4);
+      const col = emptyIndex % 4;
+      let tileIndex = null;
+
+      if (event.key === "ArrowUp" && row < 3) tileIndex = emptyIndex + 4;
+      if (event.key === "ArrowDown" && row > 0) tileIndex = emptyIndex - 4;
+      if (event.key === "ArrowLeft" && col < 3) tileIndex = emptyIndex + 1;
+      if (event.key === "ArrowRight" && col > 0) tileIndex = emptyIndex - 1;
+
+      if (tileIndex !== null) {
+        event.preventDefault();
+        moveTile(tileIndex);
+      }
+    }
+
+    shuffleButton.addEventListener("click", shuffle);
+    window.addEventListener("keydown", handleArrow);
+
+    shuffle();
+  </script>
+</body>
+</html>
